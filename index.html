@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Furina AI 3D</title>
+<style>
+:root{--line:#9bd8ef44;--blue:#4dadd5}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 35% 20%,#285b78,#102b48 48%,#071629);color:#eff8ff;font:15px system-ui;min-height:100vh}
+#app{height:100dvh;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,390px);gap:12px}
+#stage,.panel{position:relative;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#061a2c99;box-shadow:0 18px 60px #0005;min-height:0}
+#stage canvas{display:block;width:100%;height:100%}.brand{position:absolute;top:15px;left:17px;pointer-events:none;text-shadow:0 2px 12px #001}.brand h1{font:30px Georgia;margin:0;letter-spacing:.1em}.brand p{margin:2px 0;color:#c5e4f2;font-size:12px}
+#status{position:absolute;right:14px;top:14px;background:#06182ddd;padding:8px 11px;border-radius:20px;border:1px solid var(--line);font-size:11px}
+.hint{position:absolute;bottom:12px;left:13px;font-size:11px;background:#06182dcc;border:1px solid var(--line);border-radius:18px;padding:7px 10px}
+.panel{display:flex;flex-direction:column}.head{padding:17px;border-bottom:1px solid var(--line)}.head h2{font:22px Georgia;margin:0}.head p{font-size:12px;color:#b8d0e1;margin:5px 0 0}
+#messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}.msg{max-width:93%;padding:10px 12px;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere}.furina{background:#123d59;border:1px solid #72c9e455;align-self:flex-start;border-bottom-left-radius:4px}.user{background:#dff5ff;color:#14334a;align-self:flex-end;border-bottom-right-radius:4px}.msg small{display:block;font-size:10px;opacity:.65;margin-bottom:3px}
+.controls{padding:12px;border-top:1px solid var(--line);display:grid;gap:8px}#entry{display:flex;gap:7px}input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line);background:#06182c;color:white;font:inherit}button{border:1px solid #85d5f2aa;border-radius:12px;background:linear-gradient(135deg,#287fa5,#175477);color:white;padding:9px 12px;font-weight:650}button.secondary{background:#102f49;border-color:var(--line)}button:disabled{opacity:.4}.tools{display:flex;flex-wrap:wrap;gap:7px}.tools button{font-size:11px}.note{font-size:10px;color:#a9c4d8;margin:0}
+@media(max-width:740px){#app{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:48vh minmax(480px,1fr);padding:7px;gap:8px}#stage{min-height:330px}.panel{min-height:500px}}
+</style></head><body>
+<div id="app">
+<section id="stage"><div class="brand"><h1>FURINA</h1><p>Fontaine · AI companion</p></div><div id="status">Đang tải mô hình 3D…</div><div class="hint">Kéo để xoay · Cuộn để zoom · Chạm vào Furina để tương tác</div></section>
+<section class="panel"><header class="head"><h2>Trò chuyện cùng Furina</h2><p>Mô hình GLB bạn cung cấp đã được tích hợp.</p></header>
+<main id="messages"><div class="msg furina"><small>Furina</small>Ồ! Ngươi đã đến rồi sao? Hôm nay muốn trò chuyện với ta, hay muốn xem một màn trình diễn?</div></main>
+<div class="controls"><div id="entry"><input id="text" placeholder="Nhắn gì đó với Furina…"><button id="send">Gửi</button></div>
+<div class="tools"><button class="secondary" id="mic">🎙 Nói</button><button class="secondary" id="read">🔊 Đọc trả lời</button><button class="secondary" id="stop">■ Dừng</button><button class="secondary" id="reset">↻ Đặt lại Furina</button></div>
+<p class="note">Giọng đọc dùng giọng tiếng Việt có sẵn trên thiết bị. Micro cần quyền truy cập và trình duyệt hỗ trợ.</p></div></section></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+const stage=document.querySelector('#stage'),status=document.querySelector('#status');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x102d49);scene.fog=new THREE.Fog(0x102d49,12,35);
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.7,6.8);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.shadowMap.enabled=true;stage.insertBefore(renderer.domElement,stage.firstChild);
+scene.add(new THREE.HemisphereLight(0xc8edff,0x1b2944,2.1));
+const key=new THREE.DirectionalLight(0xffedcf,3);key.position.set(3,7,5);scene.add(key);
+const rim=new THREE.DirectionalLight(0x62cfff,2.5);rim.position.set(-4,4,-3);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(8,64),new THREE.MeshStandardMaterial({color:0x17445e,roughness:.8,metalness:.1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.03;scene.add(floor);
+const halo=new THREE.Mesh(new THREE.TorusGeometry(1.65,.012,8,100),new THREE.MeshBasicMaterial({color:0x8be5ff,transparent:true,opacity:.55}));halo.rotation.x=Math.PI/2;halo.position.y=.01;scene.add(halo);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.15,0);controls.minDistance=2.5;controls.maxDistance=10;controls.maxPolarAngle=Math.PI*.82;
+let model=null,mixer=null, bones={}, original={}, idleTime=0, activeGesture=0, gestureUntil=0,lastReply='',talking=false;
+const loader=new GLTFLoader();
+loader.load('./furina.glb',g=>{
+ model=g.scene;scene.add(model);
+ const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ const scale=2.65/Math.max(size.y,.001);model.scale.setScalar(scale);
+ model.position.set(-center.x*scale,-box.min.y*scale, -center.z*scale);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;if(o.material){o.material.side=THREE.DoubleSide;}}if(o.isBone){bones[o.name]=o;original[o.name]=o.quaternion.clone();}});
+ const skinned=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton)skinned.push(o)});
+ if(skinned.length){skinned[0].skeleton.bones.forEach(b=>{bones[b.name]=b;if(!original[b.name])original[b.name]=b.quaternion.clone()})}
+ controls.target.set(0,1.25,0);camera.position.set(0,1.65,6.5);controls.update();
+ status.textContent='Furina đã sẵn sàng ✨';
+},undefined,e=>{console.error(e);status.textContent='Không tải được furina.glb';});
+function resize(){let w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}new ResizeObserver(resize).observe(stage);resize();
+const clock=new THREE.Clock();
+function bone(name){return bones[name]||Object.entries(bones).find(([n])=>n.toLowerCase().includes(name.toLowerCase()))?.[1]}
+function animate(){requestAnimationFrame(animate);const dt=clock.getDelta();idleTime+=dt;
+ if(model){const spine=bone('Spine_03'),head=bone('Head_06'),neck=bone('Neck_05');if(spine){spine.quaternion.copy(original[spine.name]);spine.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(idleTime*1.2)*.018,Math.sin(idleTime*.5)*.025,0)))}if(head){head.quaternion.copy(original[head.name]);head.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(idleTime*1.4)*.025,Math.sin(idleTime*.7)*.035,Math.sin(idleTime*.9)*.018)))}
+ if(activeGesture&&performance.now()<gestureUntil){const b=bone(activeGesture==='head'?'Head_06':activeGesture==='hand'?'Left wrist_063':'Spine_03');if(b){b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.13,0,.16*Math.sin(idleTime*8))))}}else activeGesture=0;
+ }
+ controls.update();renderer.render(scene,camera)}animate();
+// Click/tap on visible character: select nearest rig bone and trigger a gentle response.
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown',e=>{if(!model)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(model,true);if(!hits.length)return;
+ const p=hits[0].point;let nearest=null,best=Infinity;Object.values(bones).forEach(b=>{const v=new THREE.Vector3();b.getWorldPosition(v);const d=v.distanceTo(p);if(d<best){best=d;nearest=b}});
+ const y=p.y;if(y>1.8){activeGesture='head';gestureUntil=performance.now()+1300;add('Furina','Á! Ngươi vừa chạm vào đầu ta đấy à? Thật là… bất ngờ!');}
+ else if(y>.65){activeGesture='body';gestureUntil=performance.now()+1100;add('Furina','Hừm, muốn thu hút sự chú ý của một nghệ sĩ thì cứ nói thẳng nhé!');}
+ else{activeGesture='hand';gestureUntil=performance.now()+1200;add('Furina','Ồ? Ngươi muốn bắt tay với ta sao? Được thôi!');}
+});
+function add(who,text){const d=document.createElement('div');d.className='msg '+(who==='Furina'?'furina':'user');const s=document.createElement('small');s.textContent=who;d.append(s,document.createTextNode(text));document.querySelector('#messages').append(d);document.querySelector('#messages').scrollTop=99999;if(who==='Furina')lastReply=text}
+function answer(q){const t=q.toLowerCase();if(/chào|hello|hi\b/.test(t))return'Ồ, xin chào! Ngươi đã đến thăm ta rồi. Hôm nay sân khấu thuộc về chúng ta!';if(/buồn|mệt|cô đơn|áp lực/.test(t))return'…Ta đang nghe đây. Ngươi không cần phải giả vờ vui vẻ trước mặt ta đâu. Muốn kể ta nghe chuyện gì đã xảy ra không?';if(/yêu|thích furina/.test(t))return'Hả?! N-ngươi nói gì vậy chứ… Thật biết cách làm ta bối rối! Nhưng ta rất vui khi nghe điều đó.';if(/fontaine|genshin/.test(t))return'Fontaine có những sân khấu tuyệt đẹp, trà ngon và bánh ngọt tuyệt hảo! Ta có thể kể ngươi nghe cả ngày.';if(/bánh|macaron/.test(t))return'Bánh ngọt là một phần không thể thiếu trong cuộc sống của một nghệ sĩ! Ngươi có muốn cùng ta thưởng trà không?';return['Ồ? Kể thêm cho ta nghe đi. Ta đang chú ý lắng nghe đây!','Một câu chuyện thú vị đấy! Nếu là một vở diễn, ta tự hỏi hồi kết sẽ thế nào.','Ta muốn hiểu rõ hơn. Ngươi kể thêm một chút nhé?'][Math.floor(Math.random()*3)]}
+function send(){const i=document.querySelector('#text'),q=i.value.trim();if(!q)return;add('Bạn',q);i.value='';setTimeout(()=>add('Furina',answer(q)),350)}
+document.querySelector('#send').onclick=send;document.querySelector('#text').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+function speak(){if(!lastReply)return;if(!('speechSynthesis'in window)){alert('Trình duyệt không hỗ trợ đọc văn bản.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='vi-VN';u.rate=.92;u.pitch=1.12;const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith('vi'));if(v)u.voice=v;u.onstart=()=>talking=true;u.onend=()=>talking=false;speechSynthesis.speak(u)}
+document.querySelector('#read').onclick=speak;document.querySelector('#stop').onclick=()=>speechSynthesis.cancel();
+document.querySelector('#reset').onclick=()=>{if(model){model.rotation.set(0,0,0);controls.reset();}activeGesture=0;add('Furina','Ta đã trở lại tư thế hoàn hảo. Một nghệ sĩ phải luôn sẵn sàng cho màn tiếp theo!')};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.querySelector('#mic');if(SR){const rec=new SR();rec.lang='vi-VN';rec.onresult=e=>{document.querySelector('#text').value=e.results[0][0].transcript;send()};rec.onend=()=>mic.textContent='🎙 Nói';mic.onclick=()=>{try{rec.start();mic.textContent='Đang nghe…'}catch(e){status.textContent='Micro đang bận'}}}else{mic.disabled=true;mic.textContent='Micro không hỗ trợ'}
+</script></body></html>
